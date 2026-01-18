@@ -1,0 +1,86 @@
+O9109 (CHAMFER MACRO - MITSUBISHI)
+(======================================================)
+(  CHAMFER / EDGE BREAK MACRO                          )
+(  Controller: Mitsubishi M70/M80/M800                 )
+(  Author: VO HOANG LONG - Sanyuu Seiki                )
+(  Date: 2026-01-18                                    )
+(======================================================)
+(                                                      )
+(  MÔ TẢ / DESCRIPTION:                               )
+(  Vát mép lỗ / Chamfer holes                         )
+(  Dùng dao chamfer 90° hoặc 60°                      )
+(                                                      )
+(  CÁCH GỌI / HOW TO CALL:                            )
+(  G65 P9109 X__ Y__ Z__ R__ A__ C__ D__ F__          )
+(                                                      )
+(  THAM SỐ / PARAMETERS:                              )
+(  X = Tâm lỗ X / Hole center X                       )
+(  Y = Tâm lỗ Y / Hole center Y                       )
+(  Z = Mặt phẳng Z (mặt trên phôi) / Z surface        )
+(  R = Mặt phẳng R / R plane (clearance)              )
+(  A = Đường kính lỗ / Hole diameter                  )
+(  C = Kích thước chamfer / Chamfer size (C dimension))
+(  D = Góc dao / Tool angle (90 or 60 degrees)        )
+(  F = Feedrate                                       )
+(                                                      )
+(  VÍ DỤ / EXAMPLE:                                   )
+(  G65 P9109 X0 Y0 Z0 R5. A10. C1. D90 F100           )
+(  -> Chamfer C1 cho lỗ D10, dao 90°                  )
+(======================================================)
+
+(KIỂM TRA THAM SỐ / CHECK PARAMETERS)
+IF [#24 EQ #0] THEN #3000=1 (X MISSING)
+IF [#25 EQ #0] THEN #3000=2 (Y MISSING)
+IF [#26 EQ #0] THEN #26 = 0 (Z DEFAULT = 0)
+IF [#18 EQ #0] THEN #3000=3 (R MISSING)
+IF [#1 EQ #0] THEN #3000=4 (A/HOLE DIA MISSING)
+IF [#3 EQ #0] THEN #3000=5 (C/CHAMFER SIZE MISSING)
+IF [#7 EQ #0] THEN #7 = 90 (D DEFAULT = 90 DEGREES)
+IF [#9 EQ #0] THEN #3000=6 (F MISSING)
+
+(GÁN BIẾN / ASSIGN VARIABLES)
+#100 = #24          (X center)
+#101 = #25          (Y center)
+#102 = #26          (Z surface)
+#103 = #18          (R plane)
+#104 = #1           (Hole diameter)
+#105 = #3           (Chamfer size)
+#106 = #7           (Tool angle)
+#107 = #9           (Feedrate)
+
+(TÍNH TOÁN / CALCULATIONS)
+(Tính độ sâu cắt dựa trên góc dao / Calculate depth based on tool angle)
+IF [#106 EQ 90] THEN (
+  #110 = #105                       (90° tool: depth = chamfer size)
+)
+IF [#106 EQ 60] THEN (
+  #110 = #105 * TAN[30]             (60° tool: depth = C * tan(30°))
+)
+IF [#106 NE 90] THEN (
+  IF [#106 NE 60] THEN (
+    #110 = #105 * TAN[[90 - #106/2]] (General formula)
+  )
+)
+
+#111 = #104 / 2                     (Hole radius)
+#112 = #111 + #105                  (Chamfer outer radius)
+#113 = #102 - #110                  (Z depth)
+
+(BẮT ĐẦU GIA CÔNG / START MACHINING)
+G90 G17 G40 G49 G80
+G00 X#100 Y#101                     (Move to center)
+G00 Z#103                           (Move to R plane)
+
+(DI CHUYỂN ĐẾN VỊ TRÍ CẮT / MOVE TO CUT POSITION)
+G00 X[#100 + #112]                  (Move to chamfer radius)
+G00 Z#102                           (Move to Z surface)
+
+(CẮT XUỐNG VÀ VÒNG TRÒN / PLUNGE AND CIRCLE)
+G01 Z#113 F[#107/2]                 (Plunge to depth)
+G03 X[#100 + #112] Y#101 I-#112 J0 F#107  (Full circle)
+
+(RÚT DAO / RETRACT)
+G00 Z#103
+G00 X#100 Y#101                     (Return to center)
+
+M99
